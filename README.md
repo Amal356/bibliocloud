@@ -81,5 +81,5 @@ Toute modification passe par une **Pull Request revue par l'autre membre du bin�
 
 ## 🔗 Liens
 
-- Backlog Jira : _à compléter_
+- Backlog Jira : https://jemliamal03.atlassian.net/jira/software/projects/BIB/boards/1
 - Architecture : [docs/architecture.md](docs/architecture.md)
