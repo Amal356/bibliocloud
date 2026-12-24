@@ -10,6 +10,7 @@ resources:
   - auth-service.yaml
   - catalog-service.yaml
   - notification-service.yaml
+  - ingress.yaml
 
 # Images publiées par la CI sur GitHub Container Registry (ghcr.io).
 # Le tag sera mis à jour automatiquement par la CI en semaine 8 (BIB-44).
