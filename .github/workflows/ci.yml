@@ -1,4 +1,4 @@
-# BiblioCloud — Intégration continue (semaine 6) : tests + images Docker
+# BiblioCloud — Intégration continue (semaine 6) : tests + images Docker + scan Trivy
 # Se déclenche automatiquement à chaque Pull Request vers develop/main
 # et à chaque push sur develop/main : les tests des 3 microservices sont lancés.
 name: CI
@@ -110,6 +110,28 @@ jobs:
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+      # ---------- Scan de sécurité de l'image (BIB-35) ----------
+      # 1) Rapport lisible : vulnérabilités HIGH et CRITICAL affichées dans les logs (n'arrête pas le pipeline)
+      - name: Trivy — rapport des vulnérabilités (HIGH, CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0 (épinglée par SHA)
+        with:
+          image-ref: ${{ env.IMAGE }}:sha-${{ env.SHORT_SHA }}
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '0'
+
+      # 2) Barrière de sécurité : s'il reste une vulnérabilité CRITICAL corrigeable,
+      #    le job échoue et l'image n'est PAS publiée (les étapes suivantes ne s'exécutent pas).
+      - name: Trivy — bloquer si vulnérabilité CRITICAL
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0 (épinglée par SHA)
+        with:
+          image-ref: ${{ env.IMAGE }}:sha-${{ env.SHORT_SHA }}
+          format: table
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
 
       - name: Connexion à GitHub Container Registry
         if: github.event_name == 'push'
