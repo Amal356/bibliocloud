@@ -1,0 +1,14 @@
+# BiblioCloud — ArgoCD (BIB-42)
+# L'interface web d'ArgoCD est servie en HTTP derrière Traefik :
+# c'est Traefik (l'Ingress) qui reçoit les requêtes, ArgoCD n'a pas besoin de faire le TLS lui-même.
+# Sans ce réglage, argocd-server redirige vers HTTPS et la page tourne en boucle.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cmd-params-cm
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: argocd-cmd-params-cm
+    app.kubernetes.io/part-of: argocd
+data:
+  server.insecure: "true"
