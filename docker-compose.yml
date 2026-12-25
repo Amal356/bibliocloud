@@ -1,0 +1,91 @@
+# BiblioCloud — environnement de test local (semaine 5)
+# Lancement :  cp .env.example .env   puis   docker compose up --build
+name: bibliocloud
+
+services:
+  # ---------------- Bases de données (une par service) ----------------
+  auth-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_USER: ${AUTH_DB_USER}
+      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD}
+    volumes:
+      - auth-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${AUTH_DB_USER} -d auth_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  catalog-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: catalog_db
+      POSTGRES_USER: ${CATALOG_DB_USER}
+      POSTGRES_PASSWORD: ${CATALOG_DB_PASSWORD}
+    volumes:
+      - catalog-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${CATALOG_DB_USER} -d catalog_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  notification-db:
+    image: mongo:7
+    volumes:
+      - notification-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ---------------- Microservices ----------------
+  auth-service:
+    build: ./services/auth-service
+    image: bibliocloud/auth-service:local
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      DATABASE_URL: postgres://${AUTH_DB_USER}:${AUTH_DB_PASSWORD}@auth-db:5432/auth_db
+    ports:
+      - "3001:3001"
+    depends_on:
+      auth-db:
+        condition: service_healthy
+
+  catalog-service:
+    build: ./services/catalog-service
+    image: bibliocloud/catalog-service:local
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN}
+      DATABASE_URL: postgresql+psycopg2://${CATALOG_DB_USER}:${CATALOG_DB_PASSWORD}@catalog-db:5432/catalog_db
+      NOTIFICATION_URL: http://notification-service:3003
+      LOAN_DAYS: "14"
+    ports:
+      - "3002:3002"
+    depends_on:
+      catalog-db:
+        condition: service_healthy
+      notification-service:
+        condition: service_started
+
+  notification-service:
+    build: ./services/notification-service
+    image: bibliocloud/notification-service:local
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN}
+      MONGO_URL: mongodb://notification-db:27017
+    ports:
+      - "3003:3003"
+    depends_on:
+      notification-db:
+        condition: service_healthy
+
+volumes:
+  auth-data:
+  catalog-data:
+  notification-data:
