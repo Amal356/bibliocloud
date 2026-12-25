@@ -73,3 +73,25 @@ kubectl -n monitoring port-forward svc/kube-prometheus-stack-prometheus 9090
 Grafana : ajouter `192.168.56.10 grafana.local` au fichier hosts du PC,
 puis ouvrir http://grafana.local (utilisateur `admin`, mot de passe lu avec la
 commande affichée par le script).
+
+## Dashboard Grafana (BIB-47)
+
+Fichier : `monitoring/grafana-dashboard.yaml`. C'est une **ConfigMap** avec le
+label `grafana_dashboard: "1"` : le sidecar de Grafana la détecte et charge le
+dashboard tout seul (aucun import à la main, le dashboard est versionné dans Git).
+
+Dashboard **« BiblioCloud — Vue d'ensemble »**, rafraîchi toutes les 30 s :
+
+| Panneau | Requête PromQL (résumé) | À quoi ça sert |
+|---|---|---|
+| Services UP | `up` | Prometheus lit-il bien chaque service ? |
+| Pods disponibles | `kube_deployment_status_replicas_available` | 2 réplicas prêts par service ? |
+| Emprunts créés / rendus | `increase(loans_created_total[1h])` | activité métier |
+| Requêtes par seconde | `rate(http_requests_total[5m])` | charge par service |
+| Taux d'erreurs 5xx | 5xx / total × 100 | qualité de service |
+| Temps de réponse p95 | `histogram_quantile(0.95, …)` | lenteur ressentie |
+| Requêtes par code HTTP | par `status` | 2xx / 4xx / 5xx |
+| Mémoire / CPU des pods | `container_memory_working_set_bytes`, `container_cpu_usage_seconds_total` | consommation vs limits |
+
+Installation : `kubectl apply -f monitoring/grafana-dashboard.yaml`
+(ensuite géré par ArgoCD). Puis http://grafana.local → Dashboards → BiblioCloud.
