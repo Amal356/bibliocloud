@@ -1,0 +1,22 @@
+# BiblioCloud — Supervision (semaine 9, BIB-46)
+# Dit à Prometheus de lire GET /metrics sur les 3 microservices, toutes les 30 s.
+# Un seul ServiceMonitor : il sélectionne tous les Services "part-of: bibliocloud"
+# qui ont un port nommé "http" (les bases de données n'en ont pas, elles sont ignorées).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: bibliocloud-services
+  namespace: bibliocloud
+  labels:
+    app.kubernetes.io/part-of: bibliocloud
+spec:
+  namespaceSelector:
+    matchNames:
+      - bibliocloud
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: bibliocloud
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
