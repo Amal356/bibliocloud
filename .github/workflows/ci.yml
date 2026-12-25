@@ -114,7 +114,7 @@ jobs:
       # ---------- Scan de sécurité de l'image (BIB-35) ----------
       # 1) Rapport lisible : vulnérabilités HIGH et CRITICAL affichées dans les logs (n'arrête pas le pipeline)
       - name: Trivy — rapport des vulnérabilités (HIGH, CRITICAL)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0 (épinglée par SHA)
         with:
           image-ref: ${{ env.IMAGE }}:sha-${{ env.SHORT_SHA }}
           format: table
@@ -125,7 +125,7 @@ jobs:
       # 2) Barrière de sécurité : s'il reste une vulnérabilité CRITICAL corrigeable,
       #    le job échoue et l'image n'est PAS publiée (les étapes suivantes ne s'exécutent pas).
       - name: Trivy — bloquer si vulnérabilité CRITICAL
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0 (épinglée par SHA)
         with:
           image-ref: ${{ env.IMAGE }}:sha-${{ env.SHORT_SHA }}
           format: table
