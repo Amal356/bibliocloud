@@ -1,0 +1,7 @@
+# Namespace dédié : isole toutes les ressources de BiblioCloud dans le cluster
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bibliocloud
+  labels:
+    app.kubernetes.io/part-of: bibliocloud
