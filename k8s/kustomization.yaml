@@ -8,6 +8,9 @@ namespace: bibliocloud
 resources:
   - namespace.yaml
   - configmap.yaml
+  - auth-db.yaml
+  - catalog-db.yaml
+  - notification-db.yaml
   - auth-service.yaml
   - catalog-service.yaml
   - notification-service.yaml
