@@ -1,0 +1,62 @@
+# Ingress BiblioCloud — point d'entrée unique depuis l'extérieur du cluster
+# Traefik (intégré à K3S) reçoit le trafic sur le port 80 de n'importe quel nœud
+# et l'envoie au bon microservice selon le chemin de l'URL.
+#
+#   http://bibliocloud.local/api/auth/...           -> auth-service:3001
+#   http://bibliocloud.local/api/catalog/...        -> catalog-service:3002
+#   http://bibliocloud.local/api/notifications/...  -> notification-service:3003
+#
+# Sur le PC Windows, ajouter dans C:\Windows\System32\drivers\etc\hosts :
+#   192.168.56.10  bibliocloud.local
+
+# Middleware Traefik : enlève le préfixe /api/<service> avant d'envoyer la requête
+# (ex. /api/auth/login devient /login, la route réelle du service)
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: strip-api-prefix
+  labels:
+    app.kubernetes.io/part-of: bibliocloud
+spec:
+  stripPrefix:
+    prefixes:
+      - /api/auth
+      - /api/catalog
+      - /api/notifications
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: bibliocloud
+  labels:
+    app.kubernetes.io/part-of: bibliocloud
+  annotations:
+    # <namespace>-<nom du middleware>@kubernetescrd
+    traefik.ingress.kubernetes.io/router.middlewares: bibliocloud-strip-api-prefix@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: bibliocloud.local
+      http:
+        paths:
+          - path: /api/auth
+            pathType: Prefix
+            backend:
+              service:
+                name: auth-service
+                port:
+                  name: http
+          - path: /api/catalog
+            pathType: Prefix
+            backend:
+              service:
+                name: catalog-service
+                port:
+                  name: http
+          - path: /api/notifications
+            pathType: Prefix
+            backend:
+              service:
+                name: notification-service
+                port:
+                  name: http
