@@ -95,3 +95,38 @@ Dashboard **« BiblioCloud — Vue d'ensemble »**, rafraîchi toutes les 30 s :
 
 Installation : `kubectl apply -f monitoring/grafana-dashboard.yaml`
 (ensuite géré par ArgoCD). Puis http://grafana.local → Dashboards → BiblioCloud.
+
+## Déploiement de la supervision par ArgoCD (BIB-48)
+
+L'installation à la main (`helm upgrade --install`) ci-dessus n'est plus utilisée :
+la supervision est déployée **par ArgoCD**, depuis Git, comme l'application.
+
+| Application ArgoCD | Fichier | Contenu |
+|---|---|---|
+| `monitoring-stack` | `argocd/monitoring-stack.yaml` | chart Helm kube-prometheus-stack **96.11.0** (version épinglée) + nos valeurs `monitoring/prometheus-values.yaml` (*multi-source*) |
+| `monitoring-config` | `argocd/monitoring-config.yaml` | `servicemonitor.yaml`, `grafana-dashboard.yaml`, `alerts.yaml` |
+
+Seule étape hors Git (comme pour les secrets de l'application) : le Secret admin de Grafana.
+
+```bash
+./scripts/create-grafana-secret.sh
+kubectl apply -f argocd/monitoring-stack.yaml -f argocd/monitoring-config.yaml
+```
+
+## Alertes (BIB-48)
+
+Fichier : `monitoring/alerts.yaml` (objet `PrometheusRule`, chargé automatiquement par Prometheus).
+
+| Alerte | Condition | Gravité |
+|---|---|---|
+| `BiblioCloudServiceDown` | `up == 0` pendant 1 min | critical |
+| `BiblioCloudDatabaseDown` | aucun pod prêt pour une base pendant 2 min | critical |
+| `BiblioCloudReplicasManquants` | réplicas disponibles < demandés pendant 5 min | warning |
+| `BiblioCloudPodRedemarreSouvent` | plus de 2 redémarrages en 15 min | warning |
+| `BiblioCloudTauxErreurs5xx` | plus de 5 % de réponses 5xx pendant 5 min | warning |
+| `BiblioCloudReponsesLentes` | p95 > 1 s pendant 5 min | warning |
+
+Cycle d'une alerte : **Inactive → Pending** (condition vraie, on attend la durée `for`)
+→ **Firing** (envoyée à Alertmanager).
+
+Où les voir : Prometheus → onglet **Alerts**, Alertmanager, et Grafana → **Alerting**.
