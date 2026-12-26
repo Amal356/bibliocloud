@@ -14,7 +14,7 @@ if kubectl -n "$NAMESPACE" get secret "$SECRET" >/dev/null 2>&1; then
   exit 0
 fi
 
-PASSWORD="$(tr -dc 'A-Za-z0-9' </dev/urandom | head -c 24)"
+PASSWORD="$(head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 24)"
 
 kubectl -n "$NAMESPACE" create secret generic "$SECRET" \
   --from-literal=admin-user=admin \

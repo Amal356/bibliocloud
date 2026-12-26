@@ -1,0 +1,34 @@
+# BiblioCloud — Supervision déployée par ArgoCD (BIB-48)
+# Installe le chart Helm kube-prometheus-stack (Prometheus + Grafana + Alertmanager)
+# avec NOS valeurs, lues dans Git : monitoring/prometheus-values.yaml (BIB-46).
+# Aucune commande "helm install" à la main : tout passe par Git (GitOps).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring-stack
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    # 1) Le chart officiel, version épinglée
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: kube-prometheus-stack
+      targetRevision: 96.11.0
+      helm:
+        releaseName: kube-prometheus-stack
+        valueFiles:
+          - $values/monitoring/prometheus-values.yaml
+    # 2) Notre dépôt, seulement pour y lire le fichier de valeurs
+    - repoURL: https://github.com/Amal356/bibliocloud.git
+      targetRevision: develop
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true   # les CRD de Prometheus sont trop grosses pour un apply classique
