@@ -1,0 +1,73 @@
+# BiblioCloud — Règles d'alerte Prometheus (semaine 9, BIB-48)
+# Chargées automatiquement par Prometheus (Prometheus Operator lit les PrometheusRule).
+# Elles apparaissent dans Prometheus (onglet Alerts) et sont envoyées à Alertmanager.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: bibliocloud-alerts
+  namespace: bibliocloud
+  labels:
+    app.kubernetes.io/part-of: bibliocloud
+spec:
+  groups:
+    - name: bibliocloud.disponibilite
+      rules:
+        - alert: BiblioCloudServiceDown
+          expr: max by (job) (up{namespace="bibliocloud", job=~".*-service"}) == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Le service {{ $labels.job }} ne répond plus"
+            description: "Prometheus n'arrive plus à lire /metrics de {{ $labels.job }} depuis plus d'1 minute."
+
+        - alert: BiblioCloudDatabaseDown
+          expr: kube_statefulset_status_replicas_ready{namespace="bibliocloud"} < 1
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "La base {{ $labels.statefulset }} est arrêtée"
+            description: "Aucun pod prêt pour la base {{ $labels.statefulset }} depuis 2 minutes."
+
+        - alert: BiblioCloudReplicasManquants
+          expr: |
+            kube_deployment_status_replicas_available{namespace="bibliocloud"}
+              < kube_deployment_spec_replicas{namespace="bibliocloud"}
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.deployment }} n'a pas tous ses réplicas"
+            description: "Moins de réplicas disponibles que demandé depuis 5 minutes (haute disponibilité réduite)."
+
+        - alert: BiblioCloudPodRedemarreSouvent
+          expr: increase(kube_pod_container_status_restarts_total{namespace="bibliocloud"}[15m]) > 2
+          labels:
+            severity: warning
+          annotations:
+            summary: "Le pod {{ $labels.pod }} redémarre en boucle"
+            description: "Plus de 2 redémarrages en 15 minutes (crash, OOMKilled ou probe en échec)."
+
+    - name: bibliocloud.qualite-de-service
+      rules:
+        - alert: BiblioCloudTauxErreurs5xx
+          expr: |
+            100 * sum by (job) (rate(http_requests_total{namespace="bibliocloud", status=~"5.."}[5m]))
+              / sum by (job) (rate(http_requests_total{namespace="bibliocloud"}[5m])) > 5
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Trop d'erreurs 5xx sur {{ $labels.job }}"
+            description: "{{ $value | printf \"%.1f\" }} % des requêtes échouent (seuil 5 %)."
+
+        - alert: BiblioCloudReponsesLentes
+          expr: |
+            histogram_quantile(0.95, sum by (job, le) (rate(http_request_duration_seconds_bucket{namespace="bibliocloud"}[5m]))) > 1
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.job }} répond lentement"
+            description: "95 % des requêtes prennent plus de 1 s (p95 = {{ $value | printf \"%.2f\" }} s)."
