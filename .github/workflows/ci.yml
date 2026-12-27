@@ -1,4 +1,5 @@
-# BiblioCloud — Intégration continue (semaine 6) : tests + images Docker + scan Trivy
+# BiblioCloud — Intégration et déploiement continus : tests + images Docker + scan Trivy
+# + mise à jour du tag d'image dans k8s/ (BIB-44) pour qu'ArgoCD redéploie
 # Se déclenche automatiquement à chaque Pull Request vers develop/main
 # et à chaque push sur develop/main : les tests des 3 microservices sont lancés.
 name: CI
@@ -6,6 +7,10 @@ name: CI
 on:
   push:
     branches: [develop, main]
+    # Une fusion qui ne change QUE le tag d'image ne relance pas la CI
+    # (sinon : nouvelle image → nouvelle PR de tag → nouvelle image… en boucle)
+    paths-ignore:
+      - 'k8s/kustomization.yaml'
   pull_request:
     branches: [develop, main]
 
@@ -144,3 +149,44 @@ jobs:
       - name: Publier l'image sur ghcr.io
         if: github.event_name == 'push'
         run: docker push --all-tags "$IMAGE"
+
+  # ---------- Mise à jour du tag d'image pour ArgoCD (BIB-44) ----------
+  # Après publication des 3 images (seulement sur develop), la CI écrit le nouveau tag
+  # sha-xxxxxxx dans k8s/kustomization.yaml et ouvre une Pull Request.
+  # develop est protégée : la CI ne peut pas pousser directement, la mise en production
+  # passe donc par une revue (approve + merge). Dès la fusion, ArgoCD voit le changement
+  # dans Git et redéploie les nouvelles images (GitOps).
+  update-manifest:
+    name: PR de déploiement (tag sha)
+    needs: build-images
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write        # pousser la branche deploy/sha-xxxxxxx
+      pull-requests: write   # ouvrir la Pull Request
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Calculer le tag (SHA court du commit)
+        run: echo "SHORT_SHA=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      - name: Écrire le nouveau tag dans k8s/kustomization.yaml
+        run: |
+          sed -i -E "s/^( *newTag: ).*/\1sha-${SHORT_SHA}/" k8s/kustomization.yaml
+          git diff --stat
+          grep -n "newTag" k8s/kustomization.yaml
+
+      - name: Ouvrir la Pull Request de déploiement
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BRANCH="deploy/sha-${SHORT_SHA}"
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git commit -am "deploy: images sha-${SHORT_SHA} [BIB-44]"
+          git push origin "$BRANCH"
+          gh pr create --base develop --head "$BRANCH" \
+            --title "[BIB-44] Déploiement des images sha-${SHORT_SHA}" \
+            --body "PR créée automatiquement par la CI après publication des 3 images \`sha-${SHORT_SHA}\` (tests OK, scan Trivy OK). À relire puis fusionner : ArgoCD déploiera ces images sur le cluster."
