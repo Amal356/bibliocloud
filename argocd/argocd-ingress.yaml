@@ -1,0 +1,21 @@
+# BiblioCloud — ArgoCD (BIB-42)
+# Accès à l'interface web d'ArgoCD par l'Ingress Traefik : http://argocd.local
+# (ajouter "192.168.56.10 argocd.local" au fichier hosts du PC).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: argocd-server
+  namespace: argocd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: argocd.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: argocd-server
+                port:
+                  name: http
