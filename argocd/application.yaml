@@ -1,0 +1,34 @@
+# BiblioCloud — Application ArgoCD (BIB-43)
+# ArgoCD surveille le dossier k8s/ de la branche develop sur GitHub
+# et l'applique automatiquement dans le namespace bibliocloud (GitOps).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: bibliocloud
+  namespace: argocd
+  # Si on supprime l'Application, ArgoCD supprime aussi ce qu'il a déployé
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Amal356/bibliocloud.git
+    targetRevision: develop
+    path: k8s                      # ArgoCD détecte kustomization.yaml et utilise Kustomize
+  destination:
+    server: https://kubernetes.default.svc   # le cluster où tourne ArgoCD (in-cluster)
+    namespace: bibliocloud
+  syncPolicy:
+    automated:
+      prune: true      # une ressource retirée de Git est supprimée du cluster
+      selfHeal: true   # une modification faite à la main sur le cluster est annulée (Git gagne)
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+# Remarque : le Secret bibliocloud-secrets n'est PAS dans Git (créé par scripts/create-secrets.sh).
+# Il n'est donc pas géré par ArgoCD et n'est jamais supprimé par le "prune".

@@ -1,0 +1,34 @@
+# Point d'entrée des manifests Kubernetes de BiblioCloud
+# Déploiement manuel (semaine 7) :  kubectl apply -k k8s/
+# En semaine 8, ArgoCD utilisera ce même dossier (GitOps).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: bibliocloud
+
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - auth-db.yaml
+  - catalog-db.yaml
+  - notification-db.yaml
+  - auth-service.yaml
+  - catalog-service.yaml
+  - notification-service.yaml
+  - frontend.yaml
+  - ingress.yaml
+
+# Images publiées par la CI sur GitHub Container Registry (ghcr.io).
+# Le tag sera mis à jour automatiquement par la CI en semaine 8 (BIB-44).
+images:
+  - name: auth-service
+    newName: ghcr.io/amal356/bibliocloud-auth-service
+    newTag: sha-f935fd6
+  - name: catalog-service
+    newName: ghcr.io/amal356/bibliocloud-catalog-service
+    newTag: sha-f935fd6
+  - name: notification-service
+    newName: ghcr.io/amal356/bibliocloud-notification-service
+    newTag: sha-f935fd6
+  - name: frontend
+    newName: ghcr.io/amal356/bibliocloud-frontend
+    newTag: sha-f935fd6

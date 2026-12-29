@@ -1,0 +1,14 @@
+# ConfigMap : configuration NON sensible, partagée par les microservices.
+# Ces valeurs peuvent être dans Git. Les mots de passe vont dans le Secret
+# "bibliocloud-secrets", qui n'est jamais commité (voir scripts/create-secrets.sh).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bibliocloud-config
+  labels:
+    app.kubernetes.io/part-of: bibliocloud
+data:
+  # catalog-service appelle notification-service via le DNS interne de Kubernetes
+  NOTIFICATION_URL: "http://notification-service:3003"
+  # Durée d'un emprunt, en jours
+  LOAN_DAYS: "14"

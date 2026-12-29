@@ -1,0 +1,32 @@
+# BiblioCloud — Configuration de la supervision déployée par ArgoCD (BIB-48)
+# Applique depuis Git : le ServiceMonitor (BIB-46), le dashboard Grafana (BIB-47)
+# et les règles d'alerte (BIB-48). Le fichier de valeurs Helm est exclu (ce n'est pas un objet Kubernetes).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring-config
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Amal356/bibliocloud.git
+    targetRevision: develop
+    path: monitoring
+    directory:
+      include: '{servicemonitor.yaml,grafana-dashboard.yaml,alerts.yaml}'
+  destination:
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      # Les types ServiceMonitor / PrometheusRule n'existent qu'après l'installation
+      # de monitoring-stack : on évite que la première synchronisation échoue.
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 20s
+        factor: 2
+        maxDuration: 5m
