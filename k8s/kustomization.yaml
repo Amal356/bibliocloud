@@ -14,6 +14,7 @@ resources:
   - auth-service.yaml
   - catalog-service.yaml
   - notification-service.yaml
+  - frontend.yaml
   - ingress.yaml
 
 # Images publiées par la CI sur GitHub Container Registry (ghcr.io).
@@ -27,4 +28,7 @@ images:
     newTag: sha-16553e6
   - name: notification-service
     newName: ghcr.io/amal356/bibliocloud-notification-service
+    newTag: sha-16553e6
+  - name: frontend
+    newName: ghcr.io/amal356/bibliocloud-frontend
     newTag: sha-16553e6

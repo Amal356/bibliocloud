@@ -5,6 +5,7 @@
 #   http://bibliocloud.local/api/auth/...           -> auth-service:3001
 #   http://bibliocloud.local/api/catalog/...        -> catalog-service:3002
 #   http://bibliocloud.local/api/notifications/...  -> notification-service:3003
+#   http://bibliocloud.local/                       -> frontend:8080 (interface web React, BIB-58)
 #
 # Sur le PC Windows, ajouter dans C:\Windows\System32\drivers\etc\hosts :
 #   192.168.56.10  bibliocloud.local
@@ -60,3 +61,12 @@ spec:
                 name: notification-service
                 port:
                   name: http
+          # Tout le reste (/, /assets/...) va à l'interface web.
+          # Les chemins /api/... ci-dessus sont plus longs : Kubernetes les choisit en priorité.
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  name: web
