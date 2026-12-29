@@ -31,7 +31,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [auth-service, notification-service, frontend]
+        # Les microservices tournent sous Node 20 ; le frontend (Vite 8, jsdom) demande Node 22
+        include:
+          - service: auth-service
+            node: 20
+          - service: notification-service
+            node: 20
+          - service: frontend
+            node: 22
     defaults:
       run:
         working-directory: services/${{ matrix.service }}
@@ -39,10 +46,10 @@ jobs:
       - name: Récupérer le code
         uses: actions/checkout@v4
 
-      - name: Installer Node.js 20
+      - name: Installer Node.js ${{ matrix.node }}
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: ${{ matrix.node }}
           cache: npm
           cache-dependency-path: services/${{ matrix.service }}/package-lock.json
 
