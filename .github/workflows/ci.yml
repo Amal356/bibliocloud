@@ -1,7 +1,7 @@
 # BiblioCloud — Intégration et déploiement continus : tests + images Docker + scan Trivy
 # + mise à jour du tag d'image dans k8s/ (BIB-44) pour qu'ArgoCD redéploie
 # Se déclenche automatiquement à chaque Pull Request vers develop/main
-# et à chaque push sur develop/main : les tests des 3 microservices sont lancés.
+# et à chaque push sur develop/main : les tests des 3 microservices et du frontend sont lancés.
 name: CI
 
 on:
@@ -24,14 +24,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # ---------- Tests des services Node.js (Jest) ----------
+  # ---------- Tests des services Node.js (Jest) et du frontend React (Vitest, BIB-57) ----------
   test-node:
     name: Tests ${{ matrix.service }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        service: [auth-service, notification-service]
+        # Les microservices tournent sous Node 20 ; le frontend (Vite 8, jsdom) demande Node 22
+        include:
+          - service: auth-service
+            node: 20
+          - service: notification-service
+            node: 20
+          - service: frontend
+            node: 22
     defaults:
       run:
         working-directory: services/${{ matrix.service }}
@@ -39,17 +46,17 @@ jobs:
       - name: Récupérer le code
         uses: actions/checkout@v4
 
-      - name: Installer Node.js 20
+      - name: Installer Node.js ${{ matrix.node }}
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: ${{ matrix.node }}
           cache: npm
           cache-dependency-path: services/${{ matrix.service }}/package-lock.json
 
       - name: Installer les dépendances
         run: npm ci
 
-      - name: Lancer les tests Jest
+      - name: Lancer les tests (Jest / Vitest)
         run: npm test
 
   # ---------- Tests du service Python (Pytest) ----------
@@ -90,7 +97,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [auth-service, catalog-service, notification-service]
+        service: [auth-service, catalog-service, notification-service, frontend]
     env:
       IMAGE: ghcr.io/amal356/bibliocloud-${{ matrix.service }}
     steps:
@@ -151,7 +158,7 @@ jobs:
         run: docker push --all-tags "$IMAGE"
 
   # ---------- Mise à jour du tag d'image pour ArgoCD (BIB-44) ----------
-  # Après publication des 3 images (seulement sur develop), la CI écrit le nouveau tag
+  # Après publication des 4 images (seulement sur develop), la CI écrit le nouveau tag
   # sha-xxxxxxx dans k8s/kustomization.yaml et ouvre une Pull Request.
   # develop est protégée : la CI ne peut pas pousser directement, la mise en production
   # passe donc par une revue (approve + merge). Dès la fusion, ArgoCD voit le changement
@@ -189,4 +196,4 @@ jobs:
           git push origin "$BRANCH"
           gh pr create --base develop --head "$BRANCH" \
             --title "[BIB-44] Déploiement des images sha-${SHORT_SHA}" \
-            --body "PR créée automatiquement par la CI après publication des 3 images \`sha-${SHORT_SHA}\` (tests OK, scan Trivy OK). À relire puis fusionner : ArgoCD déploiera ces images sur le cluster."
+            --body "PR créée automatiquement par la CI après publication des 4 images \`sha-${SHORT_SHA}\` (tests OK, scan Trivy OK). À relire puis fusionner : ArgoCD déploiera ces images sur le cluster."
