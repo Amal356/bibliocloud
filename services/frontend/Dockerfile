@@ -9,7 +9,11 @@ RUN npm run build
 
 # ---------- Étape 2 : image finale = nginx sans root + fichiers statiques ----------
 # Pas de Node.js ni de node_modules dans l'image finale : seulement nginx et dist/
-FROM nginxinc/nginx-unprivileged:stable-alpine
+# Image officielle NGINX sans root (le dépôt nginxinc/ n'est plus mis à jour, le projet a migré vers nginx/)
+FROM nginx/nginx-unprivileged:stable-alpine
+# Sécurité (scan Trivy) : on applique les correctifs Alpine publiés depuis la sortie de l'image de base
+USER root
+RUN apk upgrade --no-cache
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 # Bonne pratique sécurité : utilisateur nginx (uid 101), jamais root
