@@ -29,6 +29,8 @@ Jira (backlog) → GitHub (code + PR) → GitHub Actions (build + tests)
 
 Chaque service possède sa propre base de données et est **déployable indépendamment**.
 
+**Interface web** (`services/frontend`) : React 19 + Vite, servie par nginx (image non-root). Elle appelle les 3 microservices à travers l'Ingress, à la même adresse. Voir [docs/frontend.md](docs/frontend.md).
+
 ## 🛠️ Chaîne d'outils
 
 | Catégorie | Outil retenu |
@@ -46,13 +48,14 @@ Chaque service possède sa propre base de données et est **déployable indépen
 
 | Étape | Mise en œuvre | Doc |
 |---|---|---|
-| Tests | 30 tests (Jest + Pytest) à chaque PR | [ci.yml](.github/workflows/ci.yml) |
+| Tests | 42 tests (Jest + Pytest + Vitest) à chaque PR | [ci.yml](.github/workflows/ci.yml) |
 | Images | build multi-étapes, non-root, publiées sur GHCR avec le tag `sha-<commit>` | [conteneurisation](docs/conteneurisation.md) |
 | Sécurité | scan Trivy : une faille CRITICAL corrigeable bloque la publication | [ci.yml](.github/workflows/ci.yml) |
 | Kubernetes | K3S 3 VMs : Deployments (2 réplicas), StatefulSets + PVC, ConfigMap, Secret, Ingress Traefik | [kubernetes](docs/kubernetes.md) |
 | GitOps | ArgoCD auto-sync + self-heal ; la CI ouvre une PR de déploiement avec le nouveau tag | [argocd](docs/argocd.md), [déploiement continu](docs/deploiement-continu.md) |
 | Supervision | Prometheus, dashboard Grafana, 6 alertes, déployés par ArgoCD | [supervision](docs/supervision.md) |
 | Bout en bout | `scripts/e2e-test.sh` : 8 étapes à travers l'Ingress | [e2e-test.sh](scripts/e2e-test.sh) |
+| Interface web | React servie par nginx, 2 réplicas, même chaîne CI → Trivy → ArgoCD que les microservices | [frontend](docs/frontend.md) |
 
 ```
 commit → PR relue → CI (tests → build → Trivy → publication sha-xxxxxxx)
@@ -78,7 +81,7 @@ kubectl apply -f argocd/application.yaml -f argocd/monitoring-stack.yaml -f argo
 
 Ensuite, tout passe par Git : ArgoCD applique `k8s/` et `monitoring/` depuis `develop`.
 
-Accès (fichier hosts → `192.168.56.10`) : `bibliocloud.local/api/...` · `argocd.local` · `grafana.local`
+Accès (fichier hosts → `192.168.56.10`) : `bibliocloud.local` (interface web) · `bibliocloud.local/api/...` · `argocd.local` · `grafana.local`
 
 ## 📁 Structure du dépôt (mono-repo)
 
@@ -87,7 +90,8 @@ bibliocloud/
 ├── services/
 │   ├── auth-service/          # Microservice utilisateurs / authentification
 │   ├── catalog-service/       # Microservice catalogue & emprunts
-│   └── notification-service/  # Microservice notifications
+│   ├── notification-service/  # Microservice notifications
+│   └── frontend/              # Interface web React (servie par nginx)
 ├── k8s/                       # Manifests Kubernetes (Kustomize) : services, bases, ConfigMap, Ingress
 ├── scripts/                   # Création des secrets, test de bout en bout
 ├── argocd/                    # Applications ArgoCD (GitOps)
