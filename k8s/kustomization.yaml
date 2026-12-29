@@ -15,6 +15,7 @@ resources:
   - catalog-service.yaml
   - notification-service.yaml
   - frontend.yaml
+  - retards-cronjob.yaml
   - ingress.yaml
 
 # Images publiées par la CI sur GitHub Container Registry (ghcr.io).
