@@ -21,10 +21,10 @@ resources:
 images:
   - name: auth-service
     newName: ghcr.io/amal356/bibliocloud-auth-service
-    newTag: sha-15b9792
+    newTag: sha-16553e6
   - name: catalog-service
     newName: ghcr.io/amal356/bibliocloud-catalog-service
-    newTag: sha-15b9792
+    newTag: sha-16553e6
   - name: notification-service
     newName: ghcr.io/amal356/bibliocloud-notification-service
-    newTag: sha-15b9792
+    newTag: sha-16553e6
