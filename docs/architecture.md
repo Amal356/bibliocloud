@@ -66,7 +66,7 @@ sequenceDiagram
     N-->>M: liste des notifications
 ```
 
-**Retards** : un CronJob Kubernetes (semaine 7) appellera chaque jour `POST /loans/check-overdue` ; chaque emprunt dépassé déclenche une notification `LOAN_OVERDUE` (une seule fois).
+**Retards** : le CronJob Kubernetes `rappels-retard` (`k8s/retards-cronjob.yaml`) appelle chaque jour à 8 h `POST /loans/check-overdue` ; chaque emprunt dépassé déclenche une notification `LOAN_OVERDUE` (une seule fois).
 
 ## 4. API
 
